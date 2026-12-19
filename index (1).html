@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4f46e5">
+<title>Daily Expenses</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+  :root { --brand:#4f46e5; --brand2:#7c3aed; --bg:#f4f5fb; --ink:#1e1b4b; }
+  body { background:var(--bg); color:var(--ink); padding-bottom:90px; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .app-header { background:linear-gradient(135deg,var(--brand),var(--brand2)); color:#fff; padding:18px 18px 54px; border-radius:0 0 28px 28px; }
+  .app-header h1 { font-size:1.25rem; margin:0; font-weight:700; }
+  .app-header small { opacity:.85; }
+  .sheet-card { background:#fff; border-radius:20px; box-shadow:0 8px 24px rgba(79,70,229,.10); padding:18px; margin:-38px 14px 14px; }
+  .form-control, .form-select { border-radius:12px; padding:.7rem .85rem; border-color:#dfe2f0; }
+  .form-control:focus, .form-select:focus { border-color:var(--brand); box-shadow:0 0 0 .2rem rgba(79,70,229,.15); }
+  .form-label { font-weight:600; font-size:.85rem; margin-bottom:.25rem; }
+  .req::after { content:" *"; color:#dc2626; }
+  .btn-brand { background:linear-gradient(135deg,var(--brand),var(--brand2)); color:#fff; border:0; border-radius:14px; padding:.85rem; font-weight:700; }
+  .btn-brand:disabled { opacity:.7; color:#fff; }
+  .btn-brand:hover { color:#fff; filter:brightness(1.05); }
+  .btn-wa { background:#25d366; color:#fff; border:0; border-radius:14px; padding:.85rem; font-weight:700; }
+  .btn-wa:hover { background:#1ebe5b; color:#fff; }
+  .mode-toggle .btn { border-radius:12px !important; padding:.7rem; font-weight:600; }
+  .btn-check:checked + .btn-outline-primary { background:var(--brand); border-color:var(--brand); }
+  .btn-check:checked + .btn-outline-success { background:#16a34a; border-color:#16a34a; }
+  .photo-box { border:2px dashed #c7cbe8; border-radius:16px; padding:14px; text-align:center; background:#fafaff; }
+  .photo-box img { max-height:180px; border-radius:12px; max-width:100%; }
+  .bottom-nav { position:fixed; left:0; right:0; bottom:0; background:#fff; display:flex; box-shadow:0 -4px 20px rgba(0,0,0,.08); padding-bottom:env(safe-area-inset-bottom); z-index:50; }
+  .bottom-nav button { flex:1; border:0; background:none; padding:10px 0 8px; color:#8b8fb0; font-size:.75rem; font-weight:600; }
+  .bottom-nav button i { display:block; font-size:1.35rem; }
+  .bottom-nav button.active { color:var(--brand); }
+  .chip { border:1px solid #dfe2f0; background:#fff; border-radius:20px; padding:5px 13px; font-size:.8rem; white-space:nowrap; font-weight:600; color:#555a85; }
+  .chip.active { background:var(--brand); color:#fff; border-color:var(--brand); }
+  .chips { display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; scrollbar-width:none; }
+  .chips::-webkit-scrollbar { display:none; }
+  .stat { flex:1; background:#fff; border-radius:16px; padding:10px 12px; box-shadow:0 4px 14px rgba(79,70,229,.08); }
+  .stat .v { font-weight:800; font-size:1.05rem; }
+  .stat .l { font-size:.7rem; color:#8b8fb0; text-transform:uppercase; letter-spacing:.04em; }
+  .exp { background:#fff; border-radius:16px; padding:13px 14px; margin-bottom:10px; box-shadow:0 3px 10px rgba(0,0,0,.04); cursor:pointer; }
+  .exp .amt { font-weight:800; font-size:1.05rem; white-space:nowrap; }
+  .badge-cash { background:#dcfce7; color:#166534; } .badge-online { background:#e0e7ff; color:#3730a3; }
+  .receipt-text { background:#e7fed8; border-radius:14px 14px 14px 2px; padding:14px; white-space:pre-wrap; font-size:.9rem; font-family:inherit; border:1px solid #cdeebb; word-break:break-word; }
+  .view { display:none; } .view.active { display:block; }
+  .lock { position:fixed; inset:0; background:linear-gradient(135deg,var(--brand),var(--brand2)); z-index:2000; display:none; align-items:center; justify-content:center; padding:24px; }
+  .lock.show { display:flex; }
+  .lock .box { background:#fff; border-radius:22px; padding:26px; width:100%; max-width:340px; text-align:center; }
+</style>
+</head>
+<body>
+
+<!-- ACCESS PIN -->
+<div class="lock" id="lock">
+  <div class="box">
+    <i class="bi bi-shield-lock-fill" style="font-size:2.6rem;color:var(--brand)"></i>
+    <h5 class="mt-2 mb-1">Enter Access PIN</h5>
+    <p class="text-muted small">Ask the admin for the PIN.</p>
+    <input type="password" id="pinInput" class="form-control text-center mb-3" placeholder="PIN" autocomplete="off">
+    <button class="btn btn-brand w-100" id="pinBtn">Unlock</button>
+    <div class="text-danger small mt-2" id="pinErr"></div>
+  </div>
+</div>
+
+<div class="app-header">
+  <h1><i class="bi bi-wallet2 me-2"></i><span id="companyTitle">Daily Expenses</span></h1>
+  <small>Record every expense with a reason</small>
+</div>
+
+<!-- ============ ADD EXPENSE ============ -->
+<div id="view-add" class="view active">
+  <form id="expForm" class="sheet-card" novalidate>
+    <div class="row g-3">
+      <div class="col-6">
+        <label class="form-label req">Date</label>
+        <input type="date" id="fDate" class="form-control" required>
+      </div>
+      <div class="col-6">
+        <label class="form-label req">Amount</label>
+        <div class="input-group">
+          <span class="input-group-text" id="curSym" style="border-radius:12px 0 0 12px">₹</span>
+          <input type="number" id="fAmount" class="form-control" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00" required style="border-radius:0 12px 12px 0">
+        </div>
+      </div>
+
+      <div class="col-12">
+        <label class="form-label req">Expense (what was it for?)</label>
+        <input type="text" id="fItem" class="form-control" placeholder="e.g. Diesel, Tea & snacks, Courier" maxlength="120" required>
+      </div>
+
+      <div class="col-12">
+        <label class="form-label req">Reason / Purpose</label>
+        <textarea id="fReason" class="form-control" rows="2" placeholder="Why was this expense needed?" maxlength="300" required></textarea>
+        <div class="invalid-feedback">Reason is required.</div>
+      </div>
+
+      <div class="col-6">
+        <label class="form-label">Category</label>
+        <select id="fCategory" class="form-select">
+          <option>Food</option><option>Travel / Fuel</option><option>Office</option>
+          <option>Salary / Labour</option><option>Maintenance</option><option>Purchase</option>
+          <option>Bills / Utilities</option><option selected>Other</option>
+        </select>
+      </div>
+      <div class="col-6">
+        <label class="form-label">Paid to <span class="text-muted fw-normal">(optional)</span></label>
+        <input type="text" id="fPaidTo" class="form-control" placeholder="Vendor / person" maxlength="80">
+      </div>
+
+      <div class="col-12">
+        <label class="form-label req">Payment mode</label>
+        <div class="btn-group w-100 mode-toggle" role="group">
+          <input type="radio" class="btn-check" name="mode" id="mCash" value="Cash" checked>
+          <label class="btn btn-outline-success" for="mCash"><i class="bi bi-cash-coin me-1"></i>Cash</label>
+          <input type="radio" class="btn-check" name="mode" id="mOnline" value="Online">
+          <label class="btn btn-outline-primary" for="mOnline"><i class="bi bi-phone me-1"></i>Online</label>
+        </div>
+      </div>
+
+      <div class="col-12">
+        <label class="form-label">Bill / Proof photo <span class="text-muted fw-normal">(optional · camera only)</span></label>
+        <div class="photo-box">
+          <input type="file" id="fPhoto" accept="image/*" capture="environment" hidden>
+          <div id="photoEmpty">
+            <button type="button" class="btn btn-outline-secondary rounded-pill" id="btnCapture">
+              <i class="bi bi-camera-fill me-1"></i>Capture photo
+            </button>
+          </div>
+          <div id="photoFull" class="d-none">
+            <img id="photoPreview" alt="Bill photo">
+            <div class="mt-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill me-1" id="btnRetake"><i class="bi bi-arrow-repeat"></i> Retake</button>
+              <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" id="btnRemovePhoto"><i class="bi bi-trash"></i> Remove</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12">
+        <label class="form-label req">WhatsApp number (for receipt)</label>
+        <div class="input-group">
+          <select id="fCC" class="form-select" style="max-width:104px;border-radius:12px 0 0 12px">
+            <option value="91">+91</option><option value="1">+1</option><option value="44">+44</option>
+            <option value="971">+971</option><option value="966">+966</option><option value="65">+65</option>
+            <option value="61">+61</option>
+          </select>
+          <input type="tel" id="fPhone" class="form-control" inputmode="numeric" placeholder="WhatsApp number" maxlength="15" required style="border-radius:0 12px 12px 0">
+        </div>
+      </div>
+
+      <div class="col-12">
+        <button type="submit" class="btn btn-brand w-100" id="btnSubmit">
+          <i class="bi bi-check2-circle me-1"></i>Submit Expense
+        </button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- ============ RECORDS ============ -->
+<div id="view-list" class="view">
+  <div class="sheet-card">
+    <div class="chips mb-2" id="quickChips">
+      <button class="chip" data-q="today">Today</button>
+      <button class="chip" data-q="yesterday">Yesterday</button>
+      <button class="chip" data-q="week">This week</button>
+      <button class="chip active" data-q="month">This month</button>
+      <button class="chip" data-q="all">All</button>
+    </div>
+    <div class="row g-2">
+      <div class="col-6"><label class="form-label small mb-0">From</label><input type="date" id="fltFrom" class="form-control form-control-sm"></div>
+      <div class="col-6"><label class="form-label small mb-0">To</label><input type="date" id="fltTo" class="form-control form-control-sm"></div>
+      <div class="col-7"><input type="search" id="fltSearch" class="form-control form-control-sm" placeholder="Search item / reason / vendor"></div>
+      <div class="col-5">
+        <select id="fltMode" class="form-select form-select-sm">
+          <option value="">All modes</option><option>Cash</option><option>Online</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="px-3">
+    <div class="d-flex gap-2 mb-3">
+      <div class="stat"><div class="v" id="stTotal">0</div><div class="l">Total</div></div>
+      <div class="stat"><div class="v text-success" id="stCash">0</div><div class="l">Cash</div></div>
+      <div class="stat"><div class="v text-primary" id="stOnline">0</div><div class="l">Online</div></div>
+    </div>
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <span class="small text-muted" id="countLabel"></span>
+      <div class="btn-group btn-group-sm">
+        <button class="btn btn-outline-secondary" id="btnRefresh" title="Refresh"><i class="bi bi-arrow-clockwise"></i></button>
+        <button class="btn btn-outline-success" id="btnXlsx"><i class="bi bi-file-earmark-excel"></i> Excel</button>
+        <button class="btn btn-outline-primary" id="btnCsv"><i class="bi bi-filetype-csv"></i> CSV</button>
+      </div>
+    </div>
+    <div id="listBox"></div>
+    <a id="sheetLink" class="btn btn-sm btn-link d-none" target="_blank" rel="noopener"><i class="bi bi-table"></i> Open Google Sheet</a>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="active" data-view="add"><i class="bi bi-plus-circle-fill"></i>Add Expense</button>
+  <button data-view="list"><i class="bi bi-list-ul"></i>Records</button>
+</nav>
+
+<!-- RECEIPT / WHATSAPP MODAL -->
+<div class="modal fade" id="receiptModal" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:22px">
+      <div class="modal-body p-4">
+        <div class="text-center mb-3">
+          <i class="bi bi-check-circle-fill text-success" style="font-size:2.6rem"></i>
+          <h5 class="mt-1 mb-0" id="rcTitle">Expense saved!</h5>
+          <small class="text-muted">Send this receipt as proof on WhatsApp</small>
+        </div>
+        <pre class="receipt-text" id="rcText"></pre>
+        <div class="d-grid gap-2 mt-3">
+          <a class="btn btn-wa" id="rcSend" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-1"></i>Send on WhatsApp</a>
+          <button class="btn btn-outline-secondary" id="rcCopy"><i class="bi bi-clipboard me-1"></i>Copy text</button>
+          <button class="btn btn-light" data-bs-dismiss="modal">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal fade" id="detailModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content" style="border-radius:22px">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title" id="dtId"></h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="dtBody"></div>
+      <div class="modal-footer border-0 d-grid gap-2" style="grid-template-columns:1fr 1fr">
+        <button class="btn btn-wa m-0" id="dtWa"><i class="bi bi-whatsapp"></i> Receipt</button>
+        <button class="btn btn-outline-danger m-0" id="dtDel" style="border-radius:14px"><i class="bi bi-trash"></i> Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast-container position-fixed top-0 start-50 translate-middle-x p-3" style="z-index:3000">
+  <div id="toast" class="toast align-items-center text-bg-dark border-0" role="alert">
+    <div class="d-flex"><div class="toast-body" id="toastMsg"></div>
+    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+/* ================== CONFIG – EDIT THESE ================== */
+const CONFIG = {
+  SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxUXY052dlBqvyFaiNmpv5ynYh49-fv46E_S6x8AVpPZmqMYHjZOxVWus4iwWLFbNXmaA/exec',
+  CLOUDINARY_CLOUD_NAME: 'wnqxgpib',
+  CLOUDINARY_UPLOAD_PRESET: 'ageniccloud',
+  CLOUDINARY_FOLDER: 'expenses',
+  COMPANY_NAME: 'Agenic Agritech India pvt Ldt',
+  CURRENCY: '₹',
+  DEFAULT_COUNTRY_CODE: '91'
+};
+/* ========================================================= */
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => CONFIG.CURRENCY + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const todayStr = () => ymd(new Date());
+function ymd(d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function prettyDate(s) {
+  const [y, m, d] = String(s).split('-').map(Number);
+  if (!y) return s;
+  return d.toString().padStart(2, '0') + '-' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1] + '-' + y;
+}
+
+let rows = [], photoBlob = null, currentDetail = null;
+const toastEl = new bootstrap.Toast($('toast'), { delay: 3000 });
+function toast(msg) { $('toastMsg').textContent = msg; toastEl.show(); }
+
+/* ---------- API ---------- */
+const getKey = () => localStorage.getItem('exp_key') || '';
+async function api(action, payload) {
+  const key = getKey();
+  let res;
+  if (action === 'list' || action === 'ping') {
+    const q = new URLSearchParams(Object.assign({ action, key }, payload || {}));
+    res = await fetch(CONFIG.SCRIPT_URL + '?' + q.toString());
+  } else {
+    res = await fetch(CONFIG.SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // avoids CORS preflight
+      body: JSON.stringify(Object.assign({ action, key }, payload))
+    });
+  }
+  const j = await res.json();
+  if (!j.ok) {
+    if (j.error === 'Unauthorized') { localStorage.removeItem('exp_key'); showLock('Wrong PIN. Try again.'); }
+    throw new Error(j.error || 'Server error');
+  }
+  return j;
+}
+
+/* ---------- PIN lock ---------- */
+function showLock(err) { $('lock').classList.add('show'); $('pinErr').textContent = err || ''; $('pinInput').value = ''; setTimeout(() => $('pinInput').focus(), 100); }
+$('pinBtn').onclick = async () => {
+  const v = $('pinInput').value.trim();
+  if (!v) return;
+  localStorage.setItem('exp_key', v);
+  $('pinBtn').disabled = true;
+  try { const j = await api('ping'); $('lock').classList.remove('show'); setSheetLink(j.sheetUrl); loadList(); }
+  catch (e) { if (e.message !== 'Unauthorized') $('pinErr').textContent = 'Cannot reach server: ' + e.message; }
+  $('pinBtn').disabled = false;
+};
+$('pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('pinBtn').click(); });
+function setSheetLink(u) { if (u) { $('sheetLink').href = u; $('sheetLink').classList.remove('d-none'); } }
+
+/* ---------- Navigation ---------- */
+document.querySelectorAll('.bottom-nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.bottom-nav button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  $('view-' + b.dataset.view).classList.add('active');
+  window.scrollTo({ top: 0 });
+  if (b.dataset.view === 'list') loadList();
+});
+
+/* ---------- Photo capture (camera only) ---------- */
+$('btnCapture').onclick = $('btnRetake').onclick = () => $('fPhoto').click();
+$('fPhoto').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    photoBlob = await compressImage(f);
+    $('photoPreview').src = URL.createObjectURL(photoBlob);
+    $('photoEmpty').classList.add('d-none'); $('photoFull').classList.remove('d-none');
+  } catch (err) { toast('Could not read photo'); }
+};
+$('btnRemovePhoto').onclick = () => {
+  photoBlob = null; $('fPhoto').value = '';
+  $('photoEmpty').classList.remove('d-none'); $('photoFull').classList.add('d-none');
+};
+function compressImage(file, max = 1280, q = 0.72) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? resolve(b) : reject(), 'image/jpeg', q);
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function uploadToCloudinary(blob) {
+  const fd = new FormData();
+  fd.append('file', blob);
+  fd.append('upload_preset', CONFIG.CLOUDINARY_UPLOAD_PRESET);
+  if (CONFIG.CLOUDINARY_FOLDER) fd.append('folder', CONFIG.CLOUDINARY_FOLDER);
+  const r = await fetch(`https://api.cloudinary.com/v1_1/${CONFIG.CLOUDINARY_CLOUD_NAME}/image/upload`, { method: 'POST', body: fd });
+  const j = await r.json();
+  if (!j.secure_url) throw new Error((j.error && j.error.message) || 'Photo upload failed');
+  return j.secure_url;
+}
+
+/* ---------- Submit ---------- */
+function resetForm() {
+  $('expForm').reset();
+  $('fDate').value = todayStr();
+  $('fCC').value = localStorage.getItem('exp_cc') || CONFIG.DEFAULT_COUNTRY_CODE;
+  $('fPhone').value = localStorage.getItem('exp_phone') || '';
+  $('btnRemovePhoto').click();
+  $('expForm').classList.remove('was-validated');
+}
+$('expForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = $('expForm');
+  const phone = $('fPhone').value.replace(/\D/g, '').replace(/^0+/, '');
+  $('fPhone').setCustomValidity(phone.length >= 7 && phone.length <= 12 ? '' : 'bad');
+  $('fReason').value = $('fReason').value.trim();
+  $('fItem').value = $('fItem').value.trim();
+  if (!f.checkValidity()) { f.classList.add('was-validated'); toast('Please fill all required fields'); return; }
+
+  const btn = $('btnSubmit');
+  btn.disabled = true;
+  try {
+    let photoUrl = '';
+    if (photoBlob) {
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Uploading photo…';
+      photoUrl = await uploadToCloudinary(photoBlob);
+    }
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving…';
+    const data = {
+      date: $('fDate').value, item: $('fItem').value, reason: $('fReason').value,
+      amount: $('fAmount').value, category: $('fCategory').value, paidTo: $('fPaidTo').value,
+      mode: document.querySelector('input[name=mode]:checked').value,
+      photoUrl, phone: $('fCC').value + phone
+    };
+    const res = await api('add', { data });
+    localStorage.setItem('exp_cc', $('fCC').value); localStorage.setItem('exp_phone', phone);
+    showReceipt(Object.assign({ id: res.id, submittedAt: res.submittedAt }, data));
+    resetForm();
+  } catch (err) {
+    if (err.message !== 'Unauthorized') toast('Error: ' + err.message);
+  } finally {
+    btn.disabled = false; btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Submit Expense';
+  }
+});
+
+/* ---------- WhatsApp receipt ---------- */
+function receiptText(r) {
+  const lines = [
+    '*' + CONFIG.COMPANY_NAME + '*',
+    '🧾 *EXPENSE RECEIPT*',
+    '──────────────',
+    'Receipt No: ' + r.id,
+    'Date: ' + prettyDate(r.date),
+    'Expense: ' + r.item,
+    'Amount: ' + CONFIG.CURRENCY + Number(r.amount).toLocaleString('en-IN', { maximumFractionDigits: 2 }),
+    'Payment Mode: ' + r.mode,
+    'Reason: ' + r.reason
+  ];
+  if (r.category) lines.push('Category: ' + r.category);
+  if (r.paidTo) lines.push('Paid To: ' + r.paidTo);
+  if (r.photoUrl) lines.push('Bill Photo: ' + r.photoUrl);
+  lines.push('──────────────', 'This is a system generated proof of expense.');
+  return lines.join('\n');
+}
+const waLink = (phone, text) => 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text);
+let receiptModal;
+function showReceipt(r) {
+  const t = receiptText(r);
+  $('rcText').textContent = t;
+  $('rcSend').href = waLink(r.phone, t);
+  $('rcCopy').onclick = () => navigator.clipboard.writeText(t).then(() => toast('Copied'));
+  receiptModal = receiptModal || new bootstrap.Modal($('receiptModal'));
+  receiptModal.show();
+}
+
+/* ---------- Records ---------- */
+function setRange(q) {
+  const now = new Date(), d = new Date(now);
+  let from = '', to = '';
+  if (q === 'today') { from = to = ymd(now); }
+  else if (q === 'yesterday') { d.setDate(d.getDate() - 1); from = to = ymd(d); }
+  else if (q === 'week') { const day = (d.getDay() + 6) % 7; d.setDate(d.getDate() - day); from = ymd(d); to = ymd(now); }
+  else if (q === 'month') { from = ymd(new Date(now.getFullYear(), now.getMonth(), 1)); to = ymd(now); }
+  $('fltFrom').value = from; $('fltTo').value = to;
+}
+document.querySelectorAll('#quickChips .chip').forEach(c => c.onclick = () => {
+  document.querySelectorAll('#quickChips .chip').forEach(x => x.classList.toggle('active', x === c));
+  setRange(c.dataset.q); loadList();
+});
+['fltFrom', 'fltTo'].forEach(id => $(id).onchange = () => {
+  document.querySelectorAll('#quickChips .chip').forEach(x => x.classList.remove('active'));
+  loadList();
+});
+$('fltSearch').oninput = render; $('fltMode').onchange = render;
+$('btnRefresh').onclick = loadList;
+
+async function loadList() {
+  if (!getKey()) return;
+  $('listBox').innerHTML = '<div class="text-center py-5 text-muted"><div class="spinner-border"></div></div>';
+  try {
+    const j = await api('list', { from: $('fltFrom').value, to: $('fltTo').value });
+    rows = j.rows; render();
+  } catch (e) { $('listBox').innerHTML = '<div class="alert alert-danger">' + esc(e.message) + '</div>'; }
+}
+function visibleRows() {
+  const s = $('fltSearch').value.trim().toLowerCase(), m = $('fltMode').value;
+  return rows.filter(r => (!m || r.mode === m) &&
+    (!s || [r.item, r.reason, r.paidTo, r.category, r.id].join(' ').toLowerCase().includes(s)));
+}
+function render() {
+  const v = visibleRows();
+  const sum = f => v.filter(f).reduce((a, r) => a + r.amount, 0);
+  $('stTotal').textContent = money(sum(() => true));
+  $('stCash').textContent = money(sum(r => r.mode === 'Cash'));
+  $('stOnline').textContent = money(sum(r => r.mode === 'Online'));
+  $('countLabel').textContent = v.length + ' record' + (v.length === 1 ? '' : 's');
+  if (!v.length) { $('listBox').innerHTML = '<div class="text-center text-muted py-5"><i class="bi bi-inbox" style="font-size:2.5rem"></i><div>No expenses found</div></div>'; return; }
+  let lastDate = '', html = '';
+  v.forEach((r, i) => {
+    if (r.date !== lastDate) { html += `<div class="small fw-bold text-muted mt-2 mb-1">${esc(prettyDate(r.date))}</div>`; lastDate = r.date; }
+    html += `<div class="exp" data-i="${i}">
+      <div class="d-flex justify-content-between gap-2">
+        <div class="min-w-0"><div class="fw-semibold">${esc(r.item)}</div>
+        <div class="small text-muted text-truncate" style="max-width:62vw">${esc(r.reason)}</div></div>
+        <div class="text-end"><div class="amt">${money(r.amount)}</div>
+        <span class="badge ${r.mode === 'Cash' ? 'badge-cash' : 'badge-online'}">${esc(r.mode)}</span></div>
+      </div>
+      <div class="small text-muted mt-1">${esc(r.category || '')}${r.photoUrl ? ' · <i class="bi bi-image"></i> bill' : ''}</div>
+    </div>`;
+  });
+  $('listBox').innerHTML = html;
+  $('listBox').querySelectorAll('.exp').forEach(el => el.onclick = () => openDetail(v[el.dataset.i]));
+}
+
+/* ---------- Detail ---------- */
+let detailModal;
+function openDetail(r) {
+  currentDetail = r;
+  $('dtId').textContent = r.id;
+  const row = (k, v) => v ? `<div class="d-flex justify-content-between border-bottom py-2"><span class="text-muted">${k}</span><span class="text-end fw-semibold ms-3">${esc(v)}</span></div>` : '';
+  $('dtBody').innerHTML =
+    row('Date', prettyDate(r.date)) + row('Expense', r.item) + row('Amount', money(r.amount)) +
+    row('Payment', r.mode) + row('Category', r.category) + row('Paid to', r.paidTo) +
+    row('Reason', r.reason) + row('WhatsApp', '+' + r.phone) + row('Saved at', r.submittedAt) +
+    (r.photoUrl ? `<a href="${esc(r.photoUrl)}" target="_blank" rel="noopener"><img src="${esc(r.photoUrl)}" class="img-fluid rounded mt-3" alt="Bill"></a>` : '');
+  detailModal = detailModal || new bootstrap.Modal($('detailModal'));
+  detailModal.show();
+}
+$('dtWa').onclick = () => window.open(waLink(currentDetail.phone, receiptText(currentDetail)), '_blank');
+$('dtDel').onclick = async () => {
+  if (!confirm('Delete this expense permanently?\n' + currentDetail.item + ' – ' + money(currentDetail.amount))) return;
+  try { await api('delete', { id: currentDetail.id }); detailModal.hide(); toast('Deleted'); loadList(); }
+  catch (e) { toast('Error: ' + e.message); }
+};
+
+/* ---------- Export ---------- */
+function exportRows() {
+  return visibleRows().map(r => ({
+    'ID': r.id, 'Date': r.date, 'Expense': r.item, 'Category': r.category, 'Amount': r.amount,
+    'Payment Mode': r.mode, 'Reason': r.reason, 'Paid To': r.paidTo,
+    'Bill Photo': r.photoUrl, 'WhatsApp': r.phone, 'Saved At': r.submittedAt
+  }));
+}
+function fileStamp() { return 'expenses_' + ($('fltFrom').value || 'start') + '_to_' + ($('fltTo').value || 'today'); }
+$('btnCsv').onclick = () => {
+  const data = exportRows(); if (!data.length) return toast('Nothing to export');
+  const cols = Object.keys(data[0]);
+  const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const csv = '\ufeff' + [cols.map(cell).join(',')].concat(data.map(r => cols.map(c => cell(r[c])).join(','))).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = fileStamp() + '.csv'; a.click();
+};
+$('btnXlsx').onclick = () => {
+  const data = exportRows(); if (!data.length) return toast('Nothing to export');
+  const ws = XLSX.utils.json_to_sheet(data), wb = XLSX.utils.book_new();
+  ws['!cols'] = [14,12,24,16,10,12,34,18,40,16,20].map(w => ({ wch: w }));
+  XLSX.utils.book_append_sheet(wb, ws, 'Expenses');
+  XLSX.writeFile(wb, fileStamp() + '.xlsx');
+};
+
+/* ---------- Init ---------- */
+(function init() {
+  $('companyTitle').textContent = CONFIG.COMPANY_NAME;
+  $('curSym').textContent = CONFIG.CURRENCY;
+  resetForm(); setRange('month');
+  if (!getKey()) showLock();
+  else api('ping').then(j => { setSheetLink(j.sheetUrl); }).catch(() => {});
+})();
+</script>
+</body>
+</html>
